@@ -40,7 +40,13 @@ jobs:
         - ubuntu-latest
         - macos-latest
         - windows-latest
+        exclude:
+        # ubuntu-latest (26.04+) has no Python 3.9 build; 3.9 is EOL
+        - python: "3.9"
+          platform: ubuntu-latest
         include:
+        - python: "3.9"
+          platform: ubuntu-24.04
         - python: "3.10"
           platform: ubuntu-latest
         - python: "3.11"
@@ -63,7 +69,7 @@ jobs:
           sudo apt update
           sudo apt install -y libxml2-dev libxslt-dev
       - name: Install runtime dependencies
-        if: matrix.platform == 'ubuntu-latest'
+        if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt update
           sudo apt install -y language-pack-fr
