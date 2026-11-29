@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "csv2ofx"
-version = "0.34.0"
+version = "0.35.0"
 description = "converts a csv file of transactions to an ofx or qif file"
 readme = "README.md"
 authors = [
@@ -25,9 +25,9 @@ classifiers = [
 	"Intended Audience :: Developers",
 ]
 dependencies = [
-	"python-dateutil>=2.7.2,<3.0.0",
-	"requests>=2.18.4,<3.0.0",
-	"meza>=0.47.0,<0.48.0",
+	"python-dateutil>=2.7.2",
+	"requests>=2.18.4",
+	"meza>=0.47.0",
 ]
 requires-python = ">=3.9"
 

@@ -114,6 +114,11 @@ samples = [
         'n26-fr.csv',
         'n26.ofx',
     ),
+    (
+        ['-o', '-m c24', "-e 20260118"],
+        'c24.csv',
+        'c24.ofx',
+    ),
 ]
 
 
@@ -129,7 +134,7 @@ data = pathlib.Path('data')
 
 
 def flatten_opts(opts):
-    return list(param for group in opts for param in shlex.split(group))
+    return [param for group in opts for param in shlex.split(group)]
 
 
 @pytest.mark.parametrize(['opts', 'in_filename', 'out_filename'], samples)
@@ -163,3 +168,24 @@ def test_help_in_readme():
     out = subprocess.check_output(['csv2ofx', '--help'], text=True, env=env)
     readme = pathlib.Path('README.md').read_text()
     assert out in readme, "README help is stale, please update."
+
+
+@pytest.mark.parametrize("options", [[], ["-c", "Description"]])
+@pytest.mark.parametrize(
+    "csv_data",
+    [
+        "Description,Amount,Account\nExample,10,Checking\n",
+        "Date,Description,Amount,Account\n2147483648-01-01,Example,10,Checking\n",
+    ],
+)
+def test_invalid_date_reports_mapping_problem(tmp_path, capsys, options, csv_data):
+    """Missing and overflowing dates report mapping errors, e.g. year 2147483648."""
+    source = tmp_path / "invalid-date.csv"
+    source.write_text(csv_data, encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([*options, str(source)])
+    message = str(exc.value.code)
+    assert "transaction date" in message
+    assert "date mapping" in message
+    assert "Try again with `-c`" not in message
+    assert "Traceback" not in capsys.readouterr().err
