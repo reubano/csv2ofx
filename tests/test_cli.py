@@ -8,6 +8,7 @@ import time
 import freezegun
 import pytest
 
+import csv2ofx
 import csv2ofx.main
 
 samples = [
@@ -189,3 +190,197 @@ def test_invalid_date_reports_mapping_problem(tmp_path, capsys, options, csv_dat
     assert "date mapping" in message
     assert "Try again with `-c`" not in message
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_creditline_outputs_credit_card_ofx(tmp_path, capsys):
+    source = tmp_path / "card.csv"
+    source.write_text(
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "1,,2026-08-25,,Coffee,-4.50,My Card,Expenses,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([
+            "-a",
+            "CREDITLINE",
+            "-e",
+            "20260825",
+            "-D",
+            "20260825120000",
+            str(source),
+        ])
+    assert exc.value.code == 0
+
+    acct_id = csv2ofx.md5("My Card")
+    expected = (
+        "DATA:OFXSGML\n"
+        "ENCODING:UTF-8\n"
+        "<OFX>\n"
+        "\t<SIGNONMSGSRSV1>\n"
+        "\t\t<SONRS>\n"
+        "\t\t\t<STATUS>\n"
+        "\t\t\t\t<CODE>0</CODE>\n"
+        "\t\t\t\t<SEVERITY>INFO</SEVERITY>\n"
+        "\t\t\t</STATUS>\n"
+        "\t\t\t<DTSERVER>20260825120000</DTSERVER>\n"
+        "\t\t\t<LANGUAGE>ENG</LANGUAGE>\n"
+        "\t\t</SONRS>\n"
+        "\t</SIGNONMSGSRSV1>\n"
+        "\t<CREDITCARDMSGSRSV1>\n"
+        "\t\t<CCSTMTTRNRS>\n"
+        "\t\t\t<TRNUID></TRNUID>\n"
+        "\t\t\t<STATUS>\n"
+        "\t\t\t\t<CODE>0</CODE>\n"
+        "\t\t\t\t<SEVERITY>INFO</SEVERITY>\n"
+        "\t\t\t</STATUS>\n"
+        "\t\t\t<CCSTMTRS>\n"
+        "\t\t\t\t<CURDEF>USD</CURDEF>\n"
+        "\t\t\t\t<CCACCTFROM>\n"
+        f"\t\t\t\t\t<ACCTID>{acct_id}</ACCTID>\n"
+        "\t\t\t\t</CCACCTFROM>\n"
+        "\t\t\t\t<BANKTRANLIST>\n"
+        "\t\t\t\t\t<DTSTART>19700101</DTSTART>\n"
+        "\t\t\t\t\t<DTEND>20260825</DTEND>\n"
+        "\t\t\t\t\t<STMTTRN>\n"
+        "\t\t\t\t\t\t<TRNTYPE>DEBIT</TRNTYPE>\n"
+        "\t\t\t\t\t\t<DTPOSTED>20260825000000</DTPOSTED>\n"
+        "\t\t\t\t\t\t<TRNAMT>-4.50</TRNAMT>\n"
+        "\t\t\t\t\t\t<FITID>1</FITID>\n"
+        "\t\t\t\t\t\t<CHECKNUM></CHECKNUM>\n"
+        "\t\t\t\t\t\t<NAME>Coffee</NAME>\n"
+        "\t\t\t\t\t</STMTTRN>\n"
+        "\t\t\t\t</BANKTRANLIST>\n"
+        "\t\t\t</CCSTMTRS>\n"
+        "\t\t</CCSTMTTRNRS>\n"
+        "\t</CREDITCARDMSGSRSV1>\n"
+        "</OFX>\n"
+    )
+    assert capsys.readouterr().out == expected
+
+
+def test_account_type_option_applies_to_bank_ofx(tmp_path, capsys):
+    source = tmp_path / "bank.csv"
+    source.write_text(
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "1,,2026-08-25,,Deposit,100.00,Reserve,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([
+            "-a",
+            "SAVINGS",
+            "-e",
+            "20260825",
+            "-D",
+            "20260825120000",
+            str(source),
+        ])
+    assert exc.value.code == 0
+
+    output = capsys.readouterr().out
+    assert "<BANKMSGSRSV1>" in output
+    assert "<ACCTTYPE>SAVINGS</ACCTTYPE>" in output
+
+
+def test_creditline_split_account_keeps_bank_transfer_ofx(tmp_path, capsys):
+    source = tmp_path / "split.csv"
+    source.write_text(
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "1,,2026-08-25,,Coffee,-4.50,My Card,Expenses,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([
+            "-a",
+            "CREDITLINE",
+            "-m",
+            "split_account",
+            "-e",
+            "20260825",
+            "-D",
+            "20260825120000",
+            str(source),
+        ])
+    assert exc.value.code == 0
+
+    output = capsys.readouterr().out
+    assert "<BANKMSGSRSV1>" in output
+    assert "<INTRATRNRS>" in output
+    assert "<CREDITCARDMSGSRSV1>" not in output
+
+
+def test_creditline_ms_money_outputs_credit_card_ofx(tmp_path, capsys):
+    source = tmp_path / "card-msmoney.csv"
+    source.write_text(
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "1,,2026-08-25,,Coffee,-4.50,My Card,Expenses,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([
+            "-a",
+            "CREDITLINE",
+            "-M",
+            "-B",
+            "-4.50",
+            "-e",
+            "20260825",
+            "-D",
+            "20260825120000",
+            str(source),
+        ])
+    assert exc.value.code == 0
+
+    output = capsys.readouterr().out
+    assert "<CREDITCARDMSGSRSV1>" in output
+    assert "<CCSTMTTRNRS>" in output
+    assert "<TRNUID>1</TRNUID>" in output
+    assert "<CCSTMTRS>" in output
+    assert "<CCACCTFROM>" in output
+    assert "<LEDGERBAL>" in output
+    assert "</CCSTMTRS>" in output
+    assert "</CCSTMTTRNRS>" in output
+    assert "</CREDITCARDMSGSRSV1>" in output
+
+
+@pytest.mark.parametrize("account_type", ["Bank", "Cash"])
+def test_qif_account_type_maps_to_checking_ofx(tmp_path, capsys, account_type):
+    source = tmp_path / "bank.csv"
+    source.write_text(
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "1,,2026-08-25,,Deposit,100.00,Checking,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([
+            "-a",
+            account_type,
+            "-e",
+            "20260825",
+            "-D",
+            "20260825120000",
+            str(source),
+        ])
+    assert exc.value.code == 0
+
+    output = capsys.readouterr().out
+    assert "<BANKMSGSRSV1>" in output
+    assert "<ACCTTYPE>CHECKING</ACCTTYPE>" in output
+    assert f"<ACCTTYPE>{account_type}</ACCTTYPE>" not in output
+
+
+def test_unmapped_account_type_rejected_for_ofx(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(csv2ofx.main, "QIF_TO_OFX_TYPES", {})
+    source = tmp_path / "bank.csv"
+    source.write_text(
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "1,,2026-08-25,,Deposit,100.00,Checking,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run(["-a", "Bank", str(source)])
+    assert exc.value.code != 0
+
+    captured = capsys.readouterr()
+    assert "account type 'Bank' is not valid for OFX" in captured.err
+    assert "<OFX>" not in captured.out
