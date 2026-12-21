@@ -10,6 +10,7 @@ import pytest
 
 import csv2ofx
 import csv2ofx.main
+from csv2ofx.ofx import OFX
 
 samples = [
     (["-oq"], "default.csv", "default.qif"),
@@ -343,44 +344,25 @@ def test_creditline_ms_money_outputs_credit_card_ofx(tmp_path, capsys):
     assert "</CREDITCARDMSGSRSV1>" in output
 
 
-@pytest.mark.parametrize("account_type", ["Bank", "Cash"])
-def test_qif_account_type_maps_to_checking_ofx(tmp_path, capsys, account_type):
+@pytest.mark.parametrize(
+    ("account_type", "expected"), [("Bank", "CHECKING"), ("Cash", "MONEYMRKT")]
+)
+def test_qif_account_type_maps_to_ofx(tmp_path, capsys, account_type, expected):
+    """QIF-only account types are translated to an OFX ACCTTYPE."""
     source = tmp_path / "bank.csv"
     source.write_text(
         "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
-        "1,,2026-08-25,,Deposit,100.00,Checking,,\n",
+        "1,,2026-08-25,,Deposit,100.00,Reserve,,\n",
         encoding="utf-8",
     )
     with pytest.raises(SystemExit) as exc:
-        csv2ofx.main.run([
-            "-a",
-            account_type,
-            "-e",
-            "20260825",
-            "-D",
-            "20260825120000",
-            str(source),
-        ])
+        csv2ofx.main.run(["-a", account_type, "-e", "20260825", str(source)])
     assert exc.value.code == 0
-
-    output = capsys.readouterr().out
-    assert "<BANKMSGSRSV1>" in output
-    assert "<ACCTTYPE>CHECKING</ACCTTYPE>" in output
-    assert f"<ACCTTYPE>{account_type}</ACCTTYPE>" not in output
+    assert f"<ACCTTYPE>{expected}</ACCTTYPE>" in capsys.readouterr().out
 
 
-def test_unmapped_account_type_rejected_for_ofx(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(csv2ofx.main, "QIF_TO_OFX_TYPES", {})
-    source = tmp_path / "bank.csv"
-    source.write_text(
-        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
-        "1,,2026-08-25,,Deposit,100.00,Checking,,\n",
-        encoding="utf-8",
-    )
-    with pytest.raises(SystemExit) as exc:
-        csv2ofx.main.run(["-a", "Bank", str(source)])
-    assert exc.value.code != 0
-
-    captured = capsys.readouterr()
-    assert "account type 'Bank' is not valid for OFX" in captured.err
-    assert "<OFX>" not in captured.out
+@pytest.mark.parametrize("account_type", csv2ofx.main.TYPES)
+def test_account_types_are_valid_for_ofx(account_type):
+    """Every type accepted by -a yields a valid OFX ACCTTYPE."""
+    ofx_type = csv2ofx.main.QIF_TO_OFX_TYPES.get(account_type, account_type)
+    assert ofx_type in OFX().account_types
