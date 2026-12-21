@@ -48,10 +48,6 @@ def payee(row):
     return re.split(r'\s{2,}', row['column_3'].strip())[0]
 
 
-def account_id(row):
-    return os.environ.get('MACYS_ACCOUNT') or md5(ACCOUNT)
-
-
 def filter(row):
     return bool(convert_amount(row['column_2']))
 
@@ -63,7 +59,7 @@ mapping = {
     'bank': "Macy's",
     'currency': 'USD',
     'account': ACCOUNT,
-    'account_id': account_id,
+    'account_id': os.environ.get('MACYS_ACCOUNT', md5(ACCOUNT)),
     'date': date,
     'amount': amount,
     'payee': payee,

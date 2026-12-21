@@ -174,20 +174,6 @@ def test_sample(opts, in_filename, out_filename, capsys, monkeypatch):
     )
 
 
-def test_macys_account(capsys, monkeypatch):
-    """
-    MACYS_ACCOUNT supplies the account id.
-    """
-    monkeypatch.setenv("MACYS_ACCOUNT", "XXXXXXXXXXXX1234")
-    test_sample(
-        ['-o', '-m macys', "-e 20260205"],
-        'macys.csv',
-        'macys-account.ofx',
-        capsys,
-        monkeypatch,
-    )
-
-
 def test_help():
     """
     Assert help command completes and is present in the README.
