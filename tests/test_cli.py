@@ -119,6 +119,11 @@ samples = [
         'c24.csv',
         'c24.ofx',
     ),
+    (
+        ['-o', '-m macys', "-e 20260205"],
+        'macys.csv',
+        'macys.ofx',
+    ),
 ]
 
 
