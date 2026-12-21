@@ -21,18 +21,22 @@ tricky:
 
 """
 
-# Financial numbers are expressed as "2'045.56" in de/fr/it_CH
-import locale
 from operator import itemgetter
 
-locale.setlocale(locale.LC_NUMERIC, 'fr_CH.utf8')
-# Possible bug workaround <https://github.com/python/cpython/issues/141631>
-locale._override_localeconv = {
-    'mon_thousands_sep': "'",
-    'thousands_sep': "'"
-}
-
 __author__ = 'Marco "sphakka" Poleggi'
+
+
+def parse_amount(value):
+    """
+    Parse a Swiss-formatted number such as "2'045.56".
+
+    Parsed directly rather than via the fr_CH locale, which isn't
+    available (or uses a different thousands separator) on every platform.
+
+    >>> parse_amount("11'373.94")
+    11373.94
+    """
+    return float(value.replace("'", ""))
 
 
 def fixdate(ds):
@@ -66,7 +70,7 @@ mapping = {
     # 'Débit' and 'Crédit' columns are always provided, but only one may have
     # a value in a given row
     "type": lambda tr: "debit" if tr.get("Débit") != "" else "credit",
-    "amount": lambda tr: locale.atof(tr["Débit"] or tr["Crédit"]),
+    "amount": lambda tr: parse_amount(tr["Débit"] or tr["Crédit"]),
     # debits show _your_ notes in "Desc 2", whereas credits report the
     # _payee_. Thus a better "class" value comes from "Desc 1" + "Desc 2"
     "class": map_class,
@@ -77,5 +81,5 @@ mapping = {
     "desc": map_descr,
     "payee": map_payee,
     "check_num": itemgetter("N° de transaction"),
-    "balance": lambda tr: locale.atof(tr["Solde"]),
+    "balance": lambda tr: parse_amount(tr["Solde"]),
 }
