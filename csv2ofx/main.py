@@ -200,7 +200,9 @@ parser.add_argument(
     "-E", "--encoding", default="utf-8", help="File encoding (default: utf-8)"
 )
 parser.add_argument(
-    "--input-encoding", metavar="CODEC", help="Override --encoding for the source file only"
+    "--input-encoding",
+    metavar="CODEC",
+    help="Override --encoding for the source file only",
 )
 parser.add_argument(
     "-d",
