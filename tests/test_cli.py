@@ -121,6 +121,11 @@ samples = [
         'c24.csv',
         'c24.ofx',
     ),
+    (
+        ['-o', '-m macys', "-e 20260205"],
+        'macys.csv',
+        'macys.ofx',
+    ),
 ]
 
 
@@ -366,3 +371,16 @@ def test_account_types_are_valid_for_ofx(account_type):
     """Every type accepted by -a yields a valid OFX ACCTTYPE."""
     ofx_type = csv2ofx.main.QIF_TO_OFX_TYPES.get(account_type, account_type)
     assert ofx_type in OFX().account_types
+
+
+def test_source_encoding_is_independent_of_output(tmp_path):
+    source = tmp_path / "bank.csv"
+    dest = tmp_path / "bank.ofx"
+    source.write_text(
+        "Date,Description,Amount,Account\n2015-02-08,Café,10,Checking\n",
+        encoding="windows-1252",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run(["--source-encoding", "windows-1252", str(source), str(dest)])
+    assert exc.value.code == 0
+    assert "Café" in dest.read_text(encoding="utf-8")

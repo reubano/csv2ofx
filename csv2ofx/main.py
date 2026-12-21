@@ -203,6 +203,11 @@ parser.add_argument(
     "-E", "--encoding", default="utf-8", help="File encoding (default: utf-8)"
 )
 parser.add_argument(
+    "--source-encoding",
+    metavar="CODEC",
+    help="Override --encoding for the source file only",
+)
+parser.add_argument(
     "-d",
     "--debug",
     action="store_true",
@@ -251,7 +256,9 @@ def run(args=None):  # noqa: C901
 
     cont = QIF(mapping, **okwargs) if args.qif else OFX(mapping, **okwargs)
     source = (
-        builtins.open(args.source, encoding=args.encoding)  # noqa: SIM115 (closed in finally)
+        builtins.open(  # noqa: SIM115 (closed in finally)
+            args.source, encoding=args.source_encoding or args.encoding
+        )
         if args.source
         else sys.stdin
     )

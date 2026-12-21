@@ -113,9 +113,15 @@ options:
                         OFX server date (default: source file mtime)
   -E, --encoding ENCODING
                         File encoding (default: utf-8)
+  --source-encoding CODEC
+                        Override --encoding for the source file only
   -d, --debug           display the options and arguments passed to the parser
   -v, --verbose         verbose output
 ```
+
+*Read a Windows-1252 bank export and write UTF-8 OFX*
+
+    csv2ofx --source-encoding windows-1252 bank.csv bank.ofx
 
 *normal usage*
 
