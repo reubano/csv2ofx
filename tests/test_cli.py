@@ -194,3 +194,16 @@ def test_invalid_date_reports_mapping_problem(tmp_path, capsys, options, csv_dat
     assert "date mapping" in message
     assert "Try again with `-c`" not in message
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_source_encoding_is_independent_of_output(tmp_path):
+    source = tmp_path / "bank.csv"
+    dest = tmp_path / "bank.ofx"
+    source.write_text(
+        "Date,Description,Amount,Account\n2015-02-08,Café,10,Checking\n",
+        encoding="windows-1252",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run(["--source-encoding", "windows-1252", str(source), str(dest)])
+    assert exc.value.code == 0
+    assert "Café" in dest.read_text(encoding="utf-8")
