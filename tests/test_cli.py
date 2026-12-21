@@ -141,7 +141,7 @@ samples = [
 
 
 @pytest.fixture(autouse=True)
-def amazon_env(monkeypatch):
+def mappings_env(monkeypatch):
     # for Amazon import; excludes transaction 3/3
     monkeypatch.setenv("AMAZON_EXCLUDE_CARDS", "9876")
     # clear the purchases account if set
