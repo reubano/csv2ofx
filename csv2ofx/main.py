@@ -46,6 +46,9 @@ parser = ArgumentParser(  # pylint: disable=invalid-name
 )
 
 TYPES = ["CHECKING", "SAVINGS", "MONEYMRKT", "CREDITLINE", "Bank", "Cash"]
+# QIF-only account types and their OFX equivalents. "Cash" matches the
+# MONEYMRKT heuristic for cash accounts in `OFX.account_types`.
+QIF_TO_OFX_TYPES = {"Bank": "CHECKING", "Cash": "MONEYMRKT"}
 MAPPINGS = import_module("csv2ofx.mappings")
 MODULES = tuple(itemgetter(1)(m) for m in iter_modules(MAPPINGS.__path__))
 
@@ -239,8 +242,13 @@ def run(args=None):  # noqa: C901
 
     mapping = (args.custom or load_package_module(args.mapping)).mapping
 
+    def_type = args.account_type or ("Bank" if args.qif else "CHECKING")
+
+    if not args.qif:
+        def_type = QIF_TO_OFX_TYPES.get(def_type, def_type)
+
     okwargs = {
-        "def_type": args.account_type or "Bank" if args.qif else "CHECKING",
+        "def_type": def_type,
         "start": parse(args.start, dayfirst=args.dayfirst) if args.start else None,
         "end": parse(args.end, dayfirst=args.dayfirst) if args.end else None,
         "ms_money": args.ms_money,

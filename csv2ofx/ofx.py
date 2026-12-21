@@ -45,8 +45,18 @@ class OFX(Content):
         """
         # TODO: Add timezone info  # pylint: disable=fixme
         super().__init__(mapping, **kwargs)
-        self.resp_type = "INTRATRNRS" if self.split_account else "STMTTRNRS"
         self.def_type = kwargs.get("def_type")
+        self.is_credit_card = self.def_type == "CREDITLINE" and not (
+            self.is_split or self.split_account
+        )
+        self.msg_type = "CREDITCARDMSGSRSV1" if self.is_credit_card else "BANKMSGSRSV1"
+        if self.split_account:
+            self.resp_type = "INTRATRNRS"
+        elif self.is_credit_card:
+            self.resp_type = "CCSTMTTRNRS"
+        else:
+            self.resp_type = "STMTTRNRS"
+        self.stmt_type = "CCSTMTRS" if self.is_credit_card else "STMTRS"
         self.prev_group = None
         self.first_trxn = None
         self.last_trxn = None
@@ -129,7 +139,7 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
         content += "\t\t\t<LANGUAGE>{language}</LANGUAGE>\n".format(**kwargs)
         content += "\t\t</SONRS>\n"
         content += "\t</SIGNONMSGSRSV1>\n"
-        content += "\t<BANKMSGSRSV1>\n"
+        content += f"\t<{self.msg_type}>\n"
         content += f"\t\t<{self.resp_type}>\n"
         if self.ms_money:
             content += "\t\t\t<TRNUID>1</TRNUID>\n"
@@ -255,13 +265,20 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
                 "end_date": self.end.strftime("%Y%m%d"),
             })
 
-        content = "\t\t\t<STMTRS>\n"
+        content = f"\t\t\t<{self.stmt_type}>\n"
         content += "\t\t\t\t<CURDEF>{currency}</CURDEF>\n".format(**kwargs)
-        content += "\t\t\t\t<BANKACCTFROM>\n"
-        content += "\t\t\t\t\t<BANKID>{bank_id}</BANKID>\n".format(**kwargs)
-        content += "\t\t\t\t\t<ACCTID>{account_id}</ACCTID>\n".format(**kwargs)
-        content += "\t\t\t\t\t<ACCTTYPE>{account_type}</ACCTTYPE>\n".format(**kwargs)
-        content += "\t\t\t\t</BANKACCTFROM>\n"
+        if self.is_credit_card:
+            content += "\t\t\t\t<CCACCTFROM>\n"
+            content += "\t\t\t\t\t<ACCTID>{account_id}</ACCTID>\n".format(**kwargs)
+            content += "\t\t\t\t</CCACCTFROM>\n"
+        else:
+            content += "\t\t\t\t<BANKACCTFROM>\n"
+            content += "\t\t\t\t\t<BANKID>{bank_id}</BANKID>\n".format(**kwargs)
+            content += "\t\t\t\t\t<ACCTID>{account_id}</ACCTID>\n".format(**kwargs)
+            content += "\t\t\t\t\t<ACCTTYPE>{account_type}</ACCTTYPE>\n".format(
+                **kwargs
+            )
+            content += "\t\t\t\t</BANKACCTFROM>\n"
         content += "\t\t\t\t<BANKTRANLIST>\n"
         content += "\t\t\t\t\t<DTSTART>{start_date}</DTSTART>\n".format(**kwargs)
         content += "\t\t\t\t\t<DTEND>{end_date}</DTEND>\n".format(**kwargs)
@@ -384,7 +401,7 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             # MS Money import fails if <LEDGERBAL> is missing
             raise BalanceError(f"Ending balance not specified and {reason}")
 
-        content += "\t\t\t</STMTRS>\n"
+        content += f"\t\t\t</{self.stmt_type}>\n"
         return content
 
     def transfer(self, **kwargs):
@@ -543,7 +560,7 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
         else:
             content = ""
 
-        content += f"\t\t</{self.resp_type}>\n\t</BANKMSGSRSV1>\n</OFX>\n"
+        content += f"\t\t</{self.resp_type}>\n\t</{self.msg_type}>\n</OFX>\n"
         yield content
 
     def gen_body(self, data):
