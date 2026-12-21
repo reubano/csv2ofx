@@ -245,6 +245,12 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             >>> result = OFX(**kwargs).account_start(**akwargs)
             >>> start == result.replace('\\n', '').replace('\\t', '')
             True
+            >>> start = '<CCSTMTRS><CURDEF>USD</CURDEF><CCACCTFROM><ACCTID>1\
+</ACCTID></CCACCTFROM><BANKTRANLIST><DTSTART>20120101</DTSTART>\
+<DTEND>20120201</DTEND>'
+            >>> result = OFX(def_type='CREDITLINE', **kwargs).account_start(**akwargs)
+            >>> start == result.replace('\\n', '').replace('\\t', '')
+            True
         """
         if self.ms_money:
             # Per MS Money OFX Troubleshooting guide:
