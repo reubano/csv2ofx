@@ -146,6 +146,8 @@ def amazon_env(monkeypatch):
     monkeypatch.setenv("AMAZON_EXCLUDE_CARDS", "9876")
     # clear the purchases account if set
     monkeypatch.delenv("AMAZON_PURCHASES_ACCOUNT", raising=False)
+    # clear the Macy's account if set
+    monkeypatch.delenv("MACYS_ACCOUNT", raising=False)
 
 
 data = pathlib.Path('data')
@@ -169,6 +171,20 @@ def test_sample(opts, in_filename, out_filename, capsys, monkeypatch):
     expected = data.joinpath("converted", out_filename).read_text(encoding='utf-8')
     assert capsys.readouterr().out == expected, (
         f"Unexpected output from {subprocess.list2cmdline(command)}"
+    )
+
+
+def test_macys_account(capsys, monkeypatch):
+    """
+    MACYS_ACCOUNT supplies the account id.
+    """
+    monkeypatch.setenv("MACYS_ACCOUNT", "XXXXXXXXXXXX1234")
+    test_sample(
+        ['-o', '-m macys', "-e 20260205"],
+        'macys.csv',
+        'macys-account.ofx',
+        capsys,
+        monkeypatch,
     )
 
 

@@ -12,14 +12,20 @@ negated to reflect the effect on the account.
 Rows with a zero amount (such as the "Interest Charge" lines
 present on every statement) are omitted.
 
-Honors the ``MACYS_ACCOUNT`` environment variable as the account
-name (default "Macy's Credit Card").
+Honors the ``MACYS_ACCOUNT`` environment variable as the OFX
+account id, such as the card number masked to its last four digits
+(e.g. ``XXXXXXXXXXXX1234``). Financial tools use this id to associate
+statements with an account. If unspecified, defaults to a hash of the
+account name.
 """
 
 import os
 import re
 
+from csv2ofx import md5
 from csv2ofx.utils import convert_amount
+
+ACCOUNT = "Macy's Credit Card"
 
 
 def date(row):
@@ -42,6 +48,10 @@ def payee(row):
     return re.split(r'\s{2,}', row['column_3'].strip())[0]
 
 
+def account_id(row):
+    return os.environ.get('MACYS_ACCOUNT') or md5(ACCOUNT)
+
+
 def filter(row):
     return bool(convert_amount(row['column_2']))
 
@@ -52,7 +62,8 @@ mapping = {
     'delimiter': '\t',
     'bank': "Macy's",
     'currency': 'USD',
-    'account': os.environ.get('MACYS_ACCOUNT', "Macy's Credit Card"),
+    'account': ACCOUNT,
+    'account_id': account_id,
     'date': date,
     'amount': amount,
     'payee': payee,
