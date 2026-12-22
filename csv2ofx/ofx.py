@@ -58,14 +58,7 @@ class OFX(Content):
             self.resp_type = "STMTTRNRS"
         self.stmt_type = "CCSTMTRS" if self.is_credit_card else "STMTRS"
         self.prev_group = None
-        self.first_trxn = None
-        self.last_trxn = None
-        self.latest_trxn = None
-        self.latest_date_count = 0
-        self.dates_ascending = 0
-        self.dates_descending = 0
-        self.balances_ascending = 0
-        self.balances_descending = 0
+        self.reset_balances()
         self.account_types = {
             "CHECKING": ("checking", "income", "receivable", "payable"),
             "SAVINGS": ("savings",),
@@ -586,7 +579,9 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             if new_group and full_split:
                 yield self.transfer_end(**trxn_data)
             elif new_group and not split_like:
-                yield self.account_end(**trxn_data)
+                # trxn_data belongs to the next account, so leave its balance out
+                yield self.account_end(date=trxn_data["date"])
+                self.reset_balances()
 
             if self.split_account:
                 yield self.transfer(**trxn_data)
@@ -605,6 +600,30 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
                 yield self.transaction(**trxn_data)
 
             self.prev_group = grp
+
+    def reset_balances(self):
+        """Forgets the transactions seen so far, so that each account gets its
+        ending balance from its own transactions.
+
+        Examples:
+            >>> ofx = OFX()
+            >>> ofx.calc_balances({
+            ...     'date': datetime.datetime(2010, 6, 12), 'balance': 100
+            ... })
+            >>> ofx.latest_trxn['balance']
+            100
+            >>> ofx.reset_balances()
+            >>> ofx.latest_trxn is None
+            True
+        """
+        self.first_trxn = None
+        self.last_trxn = None
+        self.latest_trxn = None
+        self.latest_date_count = 0
+        self.dates_ascending = 0
+        self.dates_descending = 0
+        self.balances_ascending = 0
+        self.balances_descending = 0
 
     def calc_balances(self, trxn):
         """Analyzes pairs of transactions to help determine the correct ending
