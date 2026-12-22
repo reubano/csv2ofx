@@ -137,6 +137,12 @@ samples = [
         'macys.csv',
         'macys-cc-msmoney.ofx',
     ),
+    (
+        # N.B. several accounts, each with its own balances
+        ['-o', '-m boursorama', "-e 20260131"],
+        'boursorama.csv',
+        'boursorama.ofx',
+    ),
 ]
 
 
@@ -297,3 +303,60 @@ def test_source_encoding_is_independent_of_output(tmp_path):
         csv2ofx.main.run(["--source-encoding", "windows-1252", str(source), str(dest)])
     assert exc.value.code == 0
     assert "Café" in dest.read_text(encoding="utf-8")
+
+
+MAIN = [
+    "2026-01-05;Rent;-500,00;Main;1500.00",
+    "2026-01-09;Salary;200,00;Main;1700.00",
+]
+JOINT = [
+    "2026-01-03;Gift;50,00;Joint;50.00",
+    "2026-01-08;Groceries;-10,00;Joint;40.00",
+]
+# two transactions on one day, with balances that don't tell which came last
+UNCLEAR = [
+    "2026-01-09;Coffee;1,00;Main;10.00",
+    "2026-01-09;Lunch;1,00;Main;30.00",
+]
+MAIN_END = ("Main", "1700.00", "20260109000000")
+JOINT_END = ("Joint", "40.00", "20260108000000")
+
+
+def get_field(content, tag):
+    """Return the first value of an OFX tag, or an empty string."""
+    return content.partition(f"<{tag}>")[2].partition("<")[0]
+
+
+@pytest.mark.parametrize("options", [[], ["-a", "CREDITLINE"]])
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        pytest.param(MAIN, [MAIN_END], id="one account"),
+        pytest.param(MAIN + JOINT, [JOINT_END, MAIN_END], id="oldest first"),
+        pytest.param(
+            MAIN[::-1] + JOINT[::-1], [JOINT_END, MAIN_END], id="newest first"
+        ),
+        pytest.param(
+            [MAIN[0], JOINT[0], MAIN[1], JOINT[1]],
+            [JOINT_END, MAIN_END],
+            id="interleaved",
+        ),
+        pytest.param(
+            UNCLEAR + JOINT, [JOINT_END, ("Main", "", "")], id="unclear balance"
+        ),
+    ],
+)
+def test_ending_balance_per_account(tmp_path, capsys, options, rows, expected):
+    """Each account ends with the balance and date of its own transactions."""
+    source = tmp_path / "bank.csv"
+    header = "dateOp;label;amount;accountNum;accountbalance"
+    source.write_text("\n".join([header, *rows, ""]), encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([*options, "-m", "boursorama", "-e", "20260131", str(source)])
+    assert exc.value.code == 0
+
+    statements = capsys.readouterr().out.split("<CURDEF>")[1:]
+    assert [
+        tuple(get_field(statement, tag) for tag in ("ACCTID", "BALAMT", "DTASOF"))
+        for statement in statements
+    ] == expected
