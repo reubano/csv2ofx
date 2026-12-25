@@ -173,7 +173,13 @@ class Content:  # pylint: disable=too-many-instance-attributes
         )
 
     def in_range(self, trxn):
-        return self.start <= self.parse_date(trxn) <= self.end
+        # A date with a UTC offset can't be compared with a plain one, so
+        # compare the local times. The output writes local times too.
+        start, date, end = (
+            value.replace(tzinfo=None)
+            for value in (self.start, self.parse_date(trxn), self.end)
+        )
+        return start <= date <= end
 
     def convert_amount(self, trxn):
         """Converts a string amount into a number
