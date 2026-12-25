@@ -26,3 +26,22 @@ def test_valid_transaction_dates(options, value, expected):
     """Valid dates keep existing parsing, e.g. day-first 01/02 means February 1."""
     content = Content({"date": lambda row: value}, **options)
     assert content.parse_date({}) == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("2024-01-31T10:00:00Z", True),
+        ("2024-01-31T23:30:00-05:00", True),
+        ("2024-02-01T00:30:00+02:00", False),
+        ("2024-01-31 10:00", True),
+    ],
+)
+def test_dates_with_utc_offset_are_filtered_by_local_time(value, expected):
+    """A date such as 2024-01-31T10:00:00Z is compared with start and end."""
+    content = Content(
+        {"date": lambda row: value},
+        start=datetime(2024, 1, 1),
+        end=datetime(2024, 1, 31, 23, 59, 59),
+    )
+    assert content.in_range({}) is expected
