@@ -240,6 +240,14 @@ def run(args=None):  # noqa: C901
         print(", ".join(MODULES))
         sys.exit(0)
 
+    if (
+        args.source
+        and args.dest
+        and os.path.exists(args.dest)
+        and os.path.samefile(args.source, args.dest)
+    ):
+        parser.error("source and destination must be different files")
+
     mapping = (args.custom or load_package_module(args.mapping)).mapping
 
     def_type = args.account_type or ("Bank" if args.qif else "CHECKING")

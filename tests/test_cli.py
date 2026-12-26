@@ -297,3 +297,29 @@ def test_source_encoding_is_independent_of_output(tmp_path):
         csv2ofx.main.run(["--source-encoding", "windows-1252", str(source), str(dest)])
     assert exc.value.code == 0
     assert "Café" in dest.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("options", "dest"),
+    [
+        ([], "transactions.csv"),
+        (["--overwrite"], "transactions.csv"),
+        (["--overwrite"], "./transactions.csv"),
+    ],
+)
+def test_source_and_destination_same_file_is_rejected_without_truncation(
+    tmp_path, monkeypatch, options, dest
+):
+    source = tmp_path / "transactions.csv"
+    original = (
+        "Row,Num,Date,Reference,Description,Amount,Account,Category,Notes\n"
+        "row-1,1,2025-01-02,,Groceries,-12.50,Checking,Expenses,\n"
+    )
+    source.write_text(original, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([*options, "transactions.csv", dest])
+
+    assert exc.value.code == 2
+    assert source.read_text(encoding="utf-8") == original
