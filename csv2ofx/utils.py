@@ -20,6 +20,47 @@ from collections import OrderedDict
 from meza.convert import to_decimal
 from meza.fntools import get_separators
 
+XML_REPLACEMENTS = (
+    ("&", "&amp;"),
+    (">", "&gt;"),
+    ("<", "&lt;"),
+    ("\r\n", " "),
+    ("\n", " "),
+    ("\r", " "),
+)
+
+
+def xmlize(content):
+    """Recursively makes elements of an array xml compliant.
+
+    Unlike `meza.fntools.xmlize`, entities are terminated with a semicolon.
+
+    Args:
+        content (Iter[str]): the content to clean
+
+    Yields:
+        (str): the cleaned element
+
+    Examples:
+        >>> list(xmlize(['R&D', '<b>', 'a\\nb', ['&'], None]))
+        ['R&amp;D', '&lt;b&gt;', 'a b', ['&amp;'], '']
+    """
+
+    def clean(item):
+        for old, new in XML_REPLACEMENTS:
+            item = item.replace(old, new)
+
+        return item
+
+    for item in content:
+        if hasattr(item, "upper"):
+            yield clean(item)
+        else:
+            try:
+                yield list(xmlize(item))
+            except TypeError:
+                yield clean(item) if item else ""
+
 # NOTE: Because we are testing for substrings, the order we iterate
 # over this dictionary matters (so place strings like "reinvest"
 # above substrings like "invest")

@@ -18,7 +18,7 @@ Attributes:
 
 import datetime
 
-from meza.fntools import chunk, xmlize
+from meza.fntools import chunk
 from meza.process import group
 
 from . import BalanceError, Content, utils
@@ -756,7 +756,7 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
     def gen_groups(self, records, chunksize=None):
         """Generate the OFX groups"""
         for chnk in chunk(records, chunksize):
-            cleansed = [{k: next(xmlize([v])) for k, v in c.items()} for c in chnk]
+            cleansed = [{k: next(utils.xmlize([v])) for k, v in c.items()} for c in chnk]
             keyfunc = self.id if self.is_split else self.account
 
             yield from group(cleansed, keyfunc)

@@ -297,3 +297,16 @@ def test_source_encoding_is_independent_of_output(tmp_path):
         csv2ofx.main.run(["--source-encoding", "windows-1252", str(source), str(dest)])
     assert exc.value.code == 0
     assert "Café" in dest.read_text(encoding="utf-8")
+
+
+def test_ofx_escapes_xml_special_characters(tmp_path, capsys):
+    """Entities must be terminated, e.g. `&amp;` rather than `&amp`."""
+    source = tmp_path / "bank.csv"
+    source.write_text(
+        "Date,Description,Amount,Account\n2015-02-08,R&D <tag>,10,Checking\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run(["-e", "20150901", str(source)])
+    assert exc.value.code == 0
+    assert "<NAME>R&amp;D &lt;tag&gt;</NAME>" in capsys.readouterr().out
