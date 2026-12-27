@@ -211,6 +211,29 @@ def test_invalid_date_reports_mapping_problem(tmp_path, capsys, options, csv_dat
     assert "Traceback" not in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        (["--dayfirst"], "<DTPOSTED>20250311"),
+        (["-y", "-q"], "D03/11/2025"),
+    ],
+)
+def test_dayfirst_applies_to_transaction_dates(tmp_path, capsys, options, expected):
+    """March 11 must not be parsed as November 3 and filtered out."""
+    source = tmp_path / "march.csv"
+    source.write_text(
+        "Date,Amount,Description,Account\n"
+        "11-03-2025,-2.00,Paper,Checking\n"
+        "21-03-2025,1.00,Labels,Checking\n",
+        encoding="utf-8",
+    )
+    march = ["-s", "01-03-2025", "-e", "31-03-2025"]
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run([*options, *march, str(source)])
+    assert exc.value.code == 0
+    assert expected in capsys.readouterr().out
+
+
 def test_account_type_option_applies_to_bank_ofx(tmp_path, capsys):
     source = tmp_path / "bank.csv"
     source.write_text(
