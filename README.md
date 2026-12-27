@@ -139,6 +139,10 @@ options:
 
 	csv2ofx -q file.csv
 
+*Read day-first dates such as `11-03-2025` as 11 March and export March transactions*
+
+    csv2ofx --dayfirst -s 01-03-2025 -e 31-03-2025 file.csv march.ofx
+
 *specify date range from one year ago to yesterday with qif output*
 
 	csv2ofx -s '-1 year' -e yesterday -q file.csv

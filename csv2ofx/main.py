@@ -249,6 +249,7 @@ def run(args=None):  # noqa: C901
 
     okwargs = {
         "def_type": def_type,
+        "dayfirst": args.dayfirst,
         "start": parse(args.start, dayfirst=args.dayfirst) if args.start else None,
         "end": parse(args.end, dayfirst=args.dayfirst) if args.end else None,
         "ms_money": args.ms_money,
