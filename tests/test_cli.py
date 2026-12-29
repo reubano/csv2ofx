@@ -45,13 +45,7 @@ samples = [
         "pcmastercard.csv",
         "pcmastercard.ofx",
     ),
-    (
-        # N.B. input file obtained by pre-processing with
-        #    bin/csvtrim ubs-ch-fr.csv > ubs-ch-fr_trimmed.csv
-        ["-oq", "-m ubs-ch-fr"],
-        "ubs-ch-fr_trimmed.csv",
-        "ubs-ch-fr.qif",
-    ),
+    (["-oq", "-m ubs-ch-fr"], "ubs-ch-fr.csv", "ubs-ch-fr.qif"),
     (
         ["-o", "-m ingesp", "-e 20221231"],
         "ingesp.csv",
@@ -172,6 +166,17 @@ def test_sample(opts, in_filename, out_filename, capsys, monkeypatch):
     assert capsys.readouterr().out == expected, (
         f"Unexpected output from {subprocess.list2cmdline(command)}"
     )
+
+
+def test_ubs_without_footer_keeps_last_booking(tmp_path, capsys):
+    raw = data.joinpath("test", "ubs-ch-fr.csv").read_text(encoding="utf-8")
+    source = tmp_path / "no_footer.csv"
+    source.write_text("\n".join(raw.splitlines()[:-3]), encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        csv2ofx.main.run(["-q", "-m", "ubs-ch-fr", str(source)])
+    assert exc.value.code == 0
+    expected = data.joinpath("converted", "ubs-ch-fr.qif").read_text(encoding="utf-8")
+    assert capsys.readouterr().out == expected
 
 
 def test_help():

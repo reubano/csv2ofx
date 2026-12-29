@@ -9,10 +9,8 @@ Mapping for UBS Switzerland (French)
 Exports from UBS CH e-banking Web page ("Liste des mouvements") are quite
 tricky:
 
-* Most transactions aren't split, but those for account fees ("Solde prix
-  prestations") do! Thus, to make it easy, better off to remove the
-  corresponing split lines -- the script `utilz/csvtrim` can be used to
-  pre-process the exported CSV file
+* Account fees ("Solde prix prestations") can include detail lines with a
+  "Sous-montant". Only the parent row contains the booked amount and balance.
 
 * Transaction sub-classes and tags ("Etiquettes") aren't exported, thus one
   needs a custom filter looking in columns "Description 2/3".
@@ -60,10 +58,16 @@ def map_payee(tr):
     return tr["Description 3"] if tr.get("Débit") else tr["Description 2"]
 
 
+def is_booking(row):
+    """Skip split details and footers without discarding a fixed number of rows."""
+    return any((row.get(key) or "").strip() for key in ("Débit", "Crédit", "Solde"))
+
+
 mapping = {
     "delimiter": ";",
     "bank": "UBS Switzerland",
     "has_header": True,
+    "filter": is_booking,
     "date_fmt": "%Y-%m-%d",  # ISO
     "currency": itemgetter("Monn."),
     "account": itemgetter("Produit"),
