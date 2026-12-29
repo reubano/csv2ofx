@@ -148,14 +148,16 @@ options:
 	csv2ofx -m yoodlee file.csv
 
 
-#### Special cases
+#### UBS Switzerland (French)
 
-Some banks, like *UBS Switzerland*, may provide CSV exports that are not
-readily tractable by csv2ofx because of extra header or trailing lines,
-redundant or unwanted columns. These input files can be preprocessed with the
-shipped `utilz/csvtrim` shell script. F.i., with mapping `ubs-ch-fr`:
+Pass the original semicolon-delimited export directly to the mapping.
 
-    csvtrim untrimmed.csv | csv2ofx -m ubs-ch-fr
+    csv2ofx -q -m ubs-ch-fr transactions.csv
+
+The mapping reads columns by name and ignores split details and footer rows
+with empty `Débit`, `Crédit` and `Solde` fields. It keeps the order of the
+input. For an export with a known number of extra trailing rows, use
+`--last-row` (for example, `--last-row -3` to omit the last three rows).
 
 
 ## CUSTOMIZATION
