@@ -209,11 +209,11 @@ attribute | description | default field | default value | example
 `desc`|transaction description|Reference|n/a|shell station
 `payee`|transaction payee|Description|n/a|Shell
 `notes`|transaction notes|Notes|n/a|for gas
-`check_num`|the check or transaction number|Row|n/a|2
-`id`|transaction id|`check_num`|Num|n/a|531
-`bank`|the bank name|n/a|`account`|Bank
-`account`|transaction account type|n/a|checking|savings
-`account_id`|transaction account id|n/a|hash of `account`|bb_checking
+`check_num`|check or transaction number|Num|n/a|INV-2
+`id`|transaction ID|Row|check number or generated ID|531
+`bank`|bank name|n/a|`account`|Bank
+`bank_id`|bank identifier|n/a|hash of `bank`|123456
+`account_id`|account identifier|n/a|hash of `account`|bb_checking
 `type`|transaction type (either debit or credit)|n/a|CREDIT if amount > 0 else DEBIT|debit
 `balance`|account balance|n/a|n/a|$23.00
 `class`|transaction class|n/a|n/a|travel
@@ -234,6 +234,64 @@ attribute | description | default value | example
 `last_row`|the last row to process (zero based, negative values count from the end)|inf|-2
 `first_col`|the first column to process (zero based)|0|2
 `filter`|keep transactions for which function returns true||lambda tr: float(tr['amount']) > 10
+
+### Dates and filtering
+
+The default parser accepts several formats, including `2015-02-08`. It reads
+an ambiguous `03/04/2015` as March 4. For day-first CSV dates set
+`"dayfirst": True` in your mapping, or use `"parse_fmt": "%d/%m/%Y"` to
+require a specific format. `date_fmt` controls QIF output.
+
+By default, csv2ofx keeps transactions from January 1, 1970 through the
+current time. Future transactions are excluded. Use `--start` and `--end` to
+set inclusive limits. A date without a time represents midnight.
+
+### Where values appear in a bank statement
+
+Mapping fields | OFX elements
+---------------|-------------
+`date`, `amount`, `type` | `DTPOSTED`, `TRNAMT`, `TRNTYPE`
+`id`, `check_num`, `payee` | `FITID`, `CHECKNUM`, `NAME`
+`desc`, `notes`, `class` | Nonempty values joined with spaces in `MEMO`
+`currency` | `CURDEF`
+`balance` | Used to determine the ending `LEDGERBAL/BALAMT` when available
+`bank`, `account` | Used to derive `BANKID` and `ACCTID` unless `bank_id` and `account_id` override them
+
+For example, the GLS mapping reads `Kontonummer` as `account`. By default,
+`ACCTID` contains its MD5 hash. To include the account number itself,
+save this local mapping as `gls_local.py`.
+
+```python
+from csv2ofx.mappings.gls import mapping as gls
+
+mapping = dict(gls, account_id=gls["account"])
+```
+
+Run it on the sample CSV from the repository root.
+
+```sh
+csv2ofx -x gls_local.py --source-encoding windows-1252 data/test/gls.csv gls.ofx
+```
+
+Use the source encoding of your own export. Changing `ACCTID` can cause an
+importer to treat an existing account as new. The resulting file now contains
+the original account number.
+
+### Split transactions
+
+When several rows form one balanced transaction, set `is_split` to `True`
+and map `id` to the shared transaction identifier. Each group's amounts must
+sum to zero. The date and filter checks on its first row apply to the group.
+
+```sh
+csv2ofx -q --mapping xero --collapse Description data/test/xero.csv xero.qif
+```
+
+In the [Xero sample](data/test/xero.csv), `JournalNumber` identifies the
+group. Within journal 1, `--collapse Description` adds the two `Sales` rows
+together, leaving the two different cash entries as separate splits.
+Compare the [QIF output](data/converted/xero.qif). Use QIF for groups with
+more than two entries after collapsing. The OFX writer accepts at most two.
 
 ## Scripts
 
