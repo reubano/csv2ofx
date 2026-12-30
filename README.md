@@ -227,6 +227,7 @@ attribute | description | default value | example
 `is_split`|does the csv file contain split (double entry) transactions|False
 `currency`|the currency ISO code|USD|GBP
 `delimiter`|the csv field delimiter|,|;
+`account_types`|QIF types and their lowercase account name keywords. Supplying this dictionary replaces the built-in rules. The first matching type wins. Unmatched accounts use the default type.|built-in rules|`{"Cash": ("wallet",), "Bank": ("current",)}`
 `date_fmt`|custom QIF date output format|%m/%d/%y|%m/%d/%Y
 `dayfirst`|interpret the first value in ambiguous dates (e.g. 01/05/09) as the day (ignored if `parse_fmt` is present)|False|True
 `parse_fmt`|transaction date parsing format||%m/%d/%Y
