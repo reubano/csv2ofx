@@ -290,7 +290,10 @@ def run(args=None):  # noqa: C901
 
             server_date = dt.fromtimestamp(mtime)
 
-        header = cont.header(date=server_date, language=args.language)
+        encoding = args.encoding if args.dest else getattr(sys.stdout, "encoding", None)
+        header = cont.header(
+            date=server_date, language=args.language, encoding=encoding
+        )
         footer = cont.footer(date=server_date, balance=args.ending_balance)
         filtered = filter(None, [header, body, footer])
         content = it.chain.from_iterable(filtered)

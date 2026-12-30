@@ -16,6 +16,7 @@ Attributes:
     ENCODING (str): Default file encoding.
 """
 
+import codecs
 import datetime
 
 from meza.fntools import chunk, xmlize
@@ -78,7 +79,8 @@ class OFX(Content):
 
         Kwargs:
             date (datetime): The datetime (default: `datetime.now()`).
-            language (str:) The ISO formatted language (defaul: ENG).
+            language (str): The ISO formatted language (default: ENG).
+            encoding (str): Output codec for the OFX header (default: UTF-8).
 
         Returns:
             (str): the OFX content
@@ -114,11 +116,13 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             "%Y%m%d%H%M%S"
         )
 
+        codec = codecs.lookup(kwargs.get("encoding") or "utf-8")
+        full_header = self.ms_money or codec.name == "cp1252"
         content = ""
-        if self.ms_money:
+        if full_header:
             content += "OFXHEADER:100\n"
         content += "DATA:OFXSGML\n"
-        if self.ms_money:
+        if full_header:
             content += "VERSION:102\n"
             content += "SECURITY:NONE\n"
             content += "ENCODING:USASCII\n"
@@ -126,6 +130,8 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             content += "COMPRESSION:NONE\n"
             content += "OLDFILEUID:NONE\n"
             content += "NEWFILEUID:NONE\n"
+            if not self.ms_money:
+                content += "\n"
         else:
             content += "ENCODING:UTF-8\n"
         content += "<OFX>\n"

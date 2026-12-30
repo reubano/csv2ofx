@@ -123,6 +123,14 @@ options:
 
     csv2ofx --source-encoding windows-1252 bank.csv bank.ofx
 
+*Read UTF-8 and write a Windows-1252 OFX file*
+
+    csv2ofx --source-encoding utf-8 -E windows-1252 bank.csv bank.ofx
+
+Windows-1252 output uses the OFX 1.02 header with `CHARSET:1252`. This leaves
+transaction dates and payee names unchanged. For stdout, csv2ofx checks
+whether the output stream itself uses Windows-1252.
+
 *normal usage*
 
 	csv2ofx file.csv file.ofx
