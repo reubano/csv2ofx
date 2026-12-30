@@ -46,10 +46,6 @@ class QIF(Content):
         """
         self.date_fmt = date_fmt
 
-        super().__init__(mapping, date_fmt=date_fmt, **kwargs)
-        self.def_type = kwargs.get("def_type")
-        self.prev_account = None
-        self.prev_group = None
         self.account_types = {
             "Invst": ("roth", "ira", "401k", "vanguard"),
             "Bank": ("checking", "savings", "market", "income"),
@@ -58,6 +54,10 @@ class QIF(Content):
             "CCard": ("visa", "master", "express", "discover", "platinum"),
             "Cash": ("cash", "expenses"),
         }
+        super().__init__(mapping, date_fmt=date_fmt, **kwargs)
+        self.def_type = kwargs.get("def_type")
+        self.prev_account = None
+        self.prev_group = None
 
     def header(self, **kwargs):  # pylint: disable=unused-argument
         """Get the QIF header"""
