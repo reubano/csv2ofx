@@ -267,6 +267,7 @@ def run(args=None):  # noqa: C901
         "has_header": cont.has_header,
         "custom_header": getattr(cont, "custom_header", None),
         "delimiter": mapping.get("delimiter", ","),
+        "skipinitialspace": mapping.get("skipinitialspace", False),
         "first_row": mapping.get("first_row", args.first_row),
         "last_row": mapping.get("last_row", args.last_row),
         "first_col": mapping.get("first_col", args.first_col),
