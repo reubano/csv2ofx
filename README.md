@@ -162,7 +162,23 @@ shipped `utilz/csvtrim` shell script. F.i., with mapping `ubs-ch-fr`:
 
 ### Code modification
 
-To import csv files with field names different from the default, either modify the mapping file or create your own. New mappings must be placed in the `csv2ofx/mappings` folder. The mapping object consists of a dictionary whose keys are OFX/QIF attributes and whose values are functions that should return the corresponding value from a record (csv row). The mapping function will take in a record, e.g.,
+For a local mapping, use `csv2ofx -x my_mapping.py input.csv output.ofx`.
+To share mappings as a Python package, register each **module** that exports
+a `mapping` dictionary in the package's `pyproject.toml`, for example
+
+```toml
+[project.entry-points."csv2ofx.mappings"]
+mybank = "my_package.mybank"
+```
+
+Install the package in the same environment as csv2ofx. Check the available
+names with `csv2ofx -L` and run `csv2ofx -m mybank input.csv output.ofx`.
+Listing mappings does not import the installed modules. Built-in names take
+precedence. If several packages register the same new name, selecting that
+name reports an error. Only use mapping code you trust.
+
+In a `mapping` dictionary, keys identify OFX or QIF attributes. Use a constant
+for a value shared by all rows or a function that takes one CSV record, e.g.,
 
 ```python
 {'Account': 'savings 2', 'Date': '1/3/15', 'Amount': 5000}

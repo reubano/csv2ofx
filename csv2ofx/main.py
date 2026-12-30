@@ -25,7 +25,7 @@ import time
 import traceback
 from argparse import ArgumentParser, RawTextHelpFormatter
 from datetime import datetime as dt
-from importlib import import_module, util
+from importlib import import_module, metadata, util
 from math import inf
 from operator import itemgetter
 from pkgutil import iter_modules
@@ -50,11 +50,28 @@ TYPES = ["CHECKING", "SAVINGS", "MONEYMRKT", "CREDITLINE", "Bank", "Cash"]
 # MONEYMRKT heuristic for cash accounts in `OFX.account_types`.
 QIF_TO_OFX_TYPES = {"Bank": "CHECKING", "Cash": "MONEYMRKT"}
 MAPPINGS = import_module("csv2ofx.mappings")
-MODULES = tuple(itemgetter(1)(m) for m in iter_modules(MAPPINGS.__path__))
+BUILTINS = tuple(itemgetter(1)(m) for m in iter_modules(MAPPINGS.__path__))
+
+
+def installed_mappings():
+    """Find mapping modules without importing third-party code."""
+    group = "csv2ofx.mappings"
+    if sys.version_info < (3, 10):
+        return metadata.entry_points().get(group, ())
+    return metadata.entry_points(group=group)
+
+
+INSTALLED = installed_mappings()
+MODULES = tuple(sorted(set(BUILTINS).union(ep.name for ep in INSTALLED)))
 
 
 def load_package_module(name):
-    return import_module(f"csv2ofx.mappings.{name}")
+    if name in BUILTINS:
+        return import_module(f"csv2ofx.mappings.{name}")
+    matches = [ep for ep in INSTALLED if ep.name == name]
+    if len(matches) > 1:
+        parser.error(f"multiple installed mappings named {name!r}")
+    return matches[0].load()
 
 
 def load_custom_module(filepath: str):
