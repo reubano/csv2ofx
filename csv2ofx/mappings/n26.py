@@ -23,10 +23,12 @@ mapping = {
     "delimiter": ",",
     "account": "N26 checking",
     "type": find_type,
-    "date": itemgetter("Booking Date"),
+    "date": lambda row: row.get("Booking Date") or row.get("Date", ""),
     "amount": itemgetter("Amount (EUR)"),
-    "payee": itemgetter("Payee"),
-    "notes": itemgetter("Payment reference"),
+    "payee": lambda row: row.get("Payee") or row.get("Partner Name", ""),
+    "notes": lambda row: (
+        row.get("Payment reference") or row.get("Payment Reference", "")
+    ),
     # 'desc': itemgetter('Payment reference'),
     "class": itemgetter("Category"),
     "id": gen_transaction_id,
