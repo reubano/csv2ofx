@@ -30,7 +30,7 @@ csv2ofx is intended to be used either directly from Python or from the command l
 ```python
 import itertools as it
 
-from meza.io import read_csv, IterStringIO
+from meza.io import read_csv
 from csv2ofx import utils
 from csv2ofx.ofx import OFX
 from csv2ofx.mappings.default import mapping
@@ -41,10 +41,10 @@ groups = ofx.gen_groups(records)
 trxns = ofx.gen_trxns(groups)
 cleaned_trxns = ofx.clean_trxns(trxns)
 data = utils.gen_data(cleaned_trxns)
-content = it.chain([ofx.header(), ofx.gen_body(data), ofx.footer()])
+content = it.chain(ofx.header(), ofx.gen_body(data), ofx.footer())
 
-for line in IterStringIO(content):
-    print(line)
+for part in content:
+    print(part, end='')
 ```
 
 *normal QIF usage*
@@ -52,7 +52,7 @@ for line in IterStringIO(content):
 ```python
 import itertools as it
 
-from tabutils.io import read_csv, IterStringIO
+from meza.io import read_csv
 from csv2ofx import utils
 from csv2ofx.qif import QIF
 from csv2ofx.mappings.default import mapping
@@ -63,11 +63,26 @@ groups = qif.gen_groups(records)
 trxns = qif.gen_trxns(groups)
 cleaned_trxns = qif.clean_trxns(trxns)
 data = utils.gen_data(cleaned_trxns)
-content = it.chain([qif.gen_body(data), qif.footer()])
+content = it.chain(qif.gen_body(data), [qif.footer()])
 
-for line in IterStringIO(content):
-    print(line)
+for part in content:
+    print(part, end='')
 ```
+
+*Spaces in CSV headers*
+
+In a header such as `Posted Account, Posted Transactions Date`, the space
+after the comma is part of the second name by default. A mapping looking
+for `Posted Transactions Date` will then report a missing or invalid date.
+If those spaces are padding, set `'skipinitialspace': True` in the mapping
+for the CLI. In the Python examples, pass the CSV options to `read_csv`
+directly.
+
+```python
+records = read_csv('path/to/file.csv', delimiter=',', skipinitialspace=True)
+```
+
+This applies to both headers and data. Spaces inside quotes are preserved.
 
 ### CLI Examples
 
@@ -223,6 +238,7 @@ attribute | description | default field | default value | example
 attribute | description | default value | example
 ----------|-------------|---------------|--------
 `has_header`|does the csv file have a header row|True
+`skipinitialspace`|ignore spaces immediately after a delimiter|False|True
 `custom_header`|header row to use (e.g. if not provided in csv)|None|["Account","Date","Amount"]
 `is_split`|does the csv file contain split (double entry) transactions|False
 `currency`|the currency ISO code|USD|GBP
