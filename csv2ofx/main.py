@@ -24,6 +24,7 @@ import sys
 import time
 import traceback
 from argparse import ArgumentParser, RawTextHelpFormatter
+from collections.abc import Mapping
 from datetime import datetime as dt
 from importlib import import_module, metadata, util
 from math import inf
@@ -71,7 +72,13 @@ def load_package_module(name):
     matches = [ep for ep in INSTALLED if ep.name == name]
     if len(matches) > 1:
         parser.error(f"multiple installed mappings named {name!r}")
-    return matches[0].load()
+    try:
+        module = matches[0].load()
+    except (ImportError, AttributeError) as exc:
+        parser.error(f"cannot load installed mapping {name!r}: {exc}")
+    if not isinstance(getattr(module, "mapping", None), Mapping):
+        parser.error(f"installed mapping {name!r} must export a mapping dictionary")
+    return module
 
 
 def load_custom_module(filepath: str):

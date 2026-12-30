@@ -10,11 +10,13 @@ def run_cli(tmp_path):
     for package, entries in [
         ("bank", "mybank = my_map\ndefault = unused\nshared = my_map"),
         ("other", "shared = unused\nother_bank = unused"),
+        ("broken", "unavailable = absent_plugin\nempty = no_mapping"),
     ]:
         info = tmp_path / f"{package}-1.0.dist-info"
         info.mkdir()
         (info / "METADATA").write_text(f"Name: {package}\nVersion: 1.0\n")
         (info / "entry_points.txt").write_text(f"[csv2ofx.mappings]\n{entries}\n")
+    (tmp_path / "no_mapping.py").write_text("not_a_mapping = {}\n")
     (tmp_path / "unused.py").write_text("raise AssertionError('unexpected import')\n")
     (tmp_path / "my_map.py").write_text(
         "from csv2ofx.mappings.default import mapping as base\n"
@@ -53,3 +55,12 @@ def test_ambiguous_mapping(run_cli):
     result = run_cli("-m", "shared", "data/test/default.csv")
     assert result.returncode == 2
     assert "multiple installed mappings named 'shared'" in result.stderr
+
+
+@pytest.mark.parametrize("name", ["unavailable", "empty"])
+def test_invalid_installed_mapping_reports_name(run_cli, name):
+    result = run_cli("-m", name, "data/test/default.csv")
+    assert result.returncode == 2
+    assert f"installed mapping {name!r}" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not result.stdout
