@@ -194,6 +194,28 @@ mapping = {
 }
 ```
 
+### Original currency in OFX statements
+
+When the bank has already converted a transaction, keep the posted amount in
+the statement currency. Map both the original currency and the bank's rate to
+include `ORIGCURRENCY` in a bank or credit card transaction.
+
+```python
+from operator import itemgetter
+from csv2ofx.mappings.default import mapping as defaults
+
+mapping = dict(
+    defaults,
+    original_currency=itemgetter("Original currency"),
+    exchange_rate=itemgetter("Exchange rate"),
+)
+```
+
+For example, a EUR 10 purchase posted as USD 12.50 has an original currency
+of `EUR` and a rate of `1.25` USD per EUR. Supply the rate as a positive
+decimal with a period. Leave both fields blank for ordinary transactions.
+The converter preserves the posted amount and does no currency conversion.
+
 ### Required field attributes
 
 attribute | description | default field | example

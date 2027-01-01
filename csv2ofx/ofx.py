@@ -17,11 +17,45 @@ Attributes:
 """
 
 import datetime
+import re
+from decimal import Decimal
 
 from meza.fntools import chunk, xmlize
 from meza.process import group
 
 from . import BalanceError, Content, utils
+
+
+def _original_currency(code, rate):
+    """Render the currency of a transaction already converted by the bank.
+
+    Examples:
+        >>> _original_currency("", "")
+        ''
+        >>> "1.2500" in _original_currency("EUR", "1.2500")
+        True
+    """
+    code = str(code).strip() if code is not None else ""
+    rate = str(rate).strip() if rate is not None else ""
+    if not code and not rate:
+        return ""
+    if not re.fullmatch(r"[A-Za-z]{3}", code):
+        raise ValueError("original_currency must be a three-letter currency code")
+    if (
+        len(rate) > 32
+        or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", rate)
+        or Decimal(rate) <= 0
+    ):
+        raise ValueError(
+            "exchange_rate must be a positive decimal of at most 32 characters"
+        )
+
+    return (
+        "\t\t\t\t\t\t<ORIGCURRENCY>\n"
+        f"\t\t\t\t\t\t\t<CURRATE>{rate}</CURRATE>\n"
+        f"\t\t\t\t\t\t\t<CURSYM>{code.upper()}</CURSYM>\n"
+        "\t\t\t\t\t\t</ORIGCURRENCY>\n"
+    )
 
 
 class OFX(Content):
@@ -216,6 +250,12 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             "date": date,
         }
 
+        if not (self.is_split or self.split_account):
+            for field in ("original_currency", "exchange_rate"):
+                value = self.get(field, trxn)
+                if value is not None:
+                    new_data[field] = value
+
         data.update(new_data)
         return data
 
@@ -304,6 +344,8 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
             check_num (str): the check num
             payee (str): the payee (required)
             memo (str): the transaction memo
+            original_currency (str): currency before conversion
+            exchange_rate (str): statement currency units per original unit
 
         Returns:
             (str): the OFX content
@@ -338,6 +380,9 @@ ENCODING:USASCIICHARSET:1252COMPRESSION:NONEOLDFILEUID:NONENEWFILEUID:NONE\
         if kwargs.get("memo"):
             content += "\t\t\t\t\t\t<MEMO>{memo}</MEMO>\n".format(**kwargs)
 
+        content += _original_currency(
+            kwargs.get("original_currency"), kwargs.get("exchange_rate")
+        )
         content += "\t\t\t\t\t</STMTTRN>\n"
         return content
 
