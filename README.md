@@ -158,6 +158,49 @@ shipped `utilz/csvtrim` shell script. F.i., with mapping `ubs-ch-fr`:
     csvtrim untrimmed.csv | csv2ofx -m ubs-ch-fr
 
 
+#### Cash stock trades in OFX
+
+To write a UTF-8 OFX 2.2 investment statement, save this example as
+`stocks.py` and run `csv2ofx -x stocks.py trades.csv trades.ofx`. Use one
+broker, account and currency per statement. The mapping must read each
+trade's date, ID, action, security ID, units, price and net amount from
+the CSV. Supply the security's actual ID type and name. A ticker alone
+cannot identify the security.
+
+```python
+from operator import itemgetter
+
+mapping = dict(
+    ofx_investment="CASH_STOCK", broker_id="example.test", currency="USD",
+    account_id=itemgetter("Account"), date=itemgetter("Date"), id=itemgetter("ID"),
+    category=itemgetter("Action"), shares=itemgetter("Units"), price=itemgetter("Price"),
+    amount=itemgetter("Net"), commission=itemgetter("Commission"),
+    security_id_type="CUSIP", security_id=itemgetter("Security"),
+    security_name=itemgetter("Name"), symbol=itemgetter("Ticker"),
+)
+```
+
+Example `trades.csv` with fictional IDs and trades
+
+```csv
+Date,Account,ID,Action,Security,Name,Ticker,Units,Price,Commission,Net
+2024-01-02,Demo,001,BUY,TEST00001,A & B,TEST,1.250,8.0000,0.125,-10.125
+2024-01-03,Demo,002,SELL,TEST00001,A & B,TEST,-0.25,8.0000,,2.00
+```
+
+Use `YYYY-MM-DD` or set `parse_fmt` in the mapping. Give each trade a
+distinct ID. Use plain decimals with a dot. As specified in
+[OFX 2.2 §13.3.3](https://financialdataexchange.org/wp-content/uploads/2025/12/OFX-2.2.pdf#page=451),
+a buy has positive units and a negative net total. A sale has negative
+units and a positive net total. The price must be positive. The optional
+`commission` is non-negative and already included in the supplied net
+total. Omit `commission` or `symbol` from the mapping if unavailable.
+
+Only cash purchases and sales of stock are supported. This mode builds
+the statement in memory and validates the selected rows before opening
+the destination. It does not calculate holdings or balances. Use a
+separate mapping for QIF, MS Money, split transactions or bank accounts.
+
 ## CUSTOMIZATION
 
 ### Code modification
