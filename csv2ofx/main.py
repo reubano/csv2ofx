@@ -17,6 +17,7 @@ Attributes:
 """
 
 import builtins
+import codecs
 import itertools as it
 import os.path
 import pathlib
@@ -35,6 +36,7 @@ from dateutil.parser import parse
 from meza.io import IterStringIO, read_csv, write
 
 from . import BalanceError, utils
+from .investment import stock_statement
 from .ofx import OFX
 from .qif import QIF
 
@@ -272,14 +274,8 @@ def run(args=None):  # noqa: C901
         "first_col": mapping.get("first_col", args.first_col),
     }
 
-    try:
+    def prepare_content():
         records = read_csv(source, **ckwargs)
-        groups = cont.gen_groups(records, args.chunksize)
-        trxns = cont.gen_trxns(groups, args.collapse)
-        cleaned_trxns = cont.clean_trxns(trxns)
-        data = utils.gen_data(cleaned_trxns)
-        body = cont.gen_body(data)
-
         if args.server_date:
             server_date = parse(args.server_date, dayfirst=args.dayfirst)
         else:
@@ -289,11 +285,42 @@ def run(args=None):  # noqa: C901
                 mtime = time.time()
 
             server_date = dt.fromtimestamp(mtime)
+        if "ofx_investment" in mapping:
+            if mapping["ofx_investment"] != "CASH_STOCK":
+                raise ValueError("Unsupported OFX investment mapping")
+            if (
+                args.qif
+                or cont.ms_money
+                or args.ending_balance is not None
+                or args.account_type
+            ):
+                raise ValueError("Stock statements cannot use -q, -M, -B or -a")
+            if (
+                cont.is_split
+                or cont.split_account
+                or cont.inv_split_account
+                or args.collapse
+            ):
+                raise ValueError("Stock statements cannot use split transactions")
+            if codecs.lookup(args.encoding).name != "utf-8":
+                raise ValueError(
+                    "Use UTF-8 output and --source-encoding for other inputs"
+                )
+            return [stock_statement(cont, records, server_date, args.language)]
+
+        groups = cont.gen_groups(records, args.chunksize)
+        trxns = cont.gen_trxns(groups, args.collapse)
+        cleaned_trxns = cont.clean_trxns(trxns)
+        data = utils.gen_data(cleaned_trxns)
+        body = cont.gen_body(data)
 
         header = cont.header(date=server_date, language=args.language)
         footer = cont.footer(date=server_date, balance=args.ending_balance)
         filtered = filter(None, [header, body, footer])
-        content = it.chain.from_iterable(filtered)
+        return it.chain.from_iterable(filtered)
+
+    try:
+        content = prepare_content()
         kwargs = {
             "overwrite": args.overwrite,
             "chunksize": args.chunksize,
